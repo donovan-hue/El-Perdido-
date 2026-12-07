@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RutaPesada · Navegación para unidades de carga pesada — México</title>
+<meta name="description" content="Navegador tipo Google Maps para unidades de carga pesada en toda la República Mexicana: rutas legales, libramientos para evitar ciudades, calles prohibidas y restricciones de horario.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="css/styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚛</text></svg>">
+</head>
+<body>
+<div id="app">
+
+  <!-- ===================== SIDEBAR ===================== -->
+  <aside id="sidebar">
+    <header class="brand">
+      <div class="brand-logo">
+        <svg viewBox="0 0 64 40" width="52" height="33" aria-hidden="true">
+          <rect x="2" y="14" width="30" height="16" rx="3" fill="#f59e0b"/>
+          <path d="M32 18h10l6 8v4H32z" fill="#fbbf24"/>
+          <circle cx="14" cy="31" r="5" fill="#0f172a" stroke="#f59e0b" stroke-width="2.5"/>
+          <circle cx="44" cy="31" r="5" fill="#0f172a" stroke="#fbbf24" stroke-width="2.5"/>
+          <rect x="6" y="8" width="14" height="6" rx="2" fill="#334155"/>
+        </svg>
+        <div>
+          <h1>Ruta<span>Pesada</span></h1>
+          <p>Google Maps para carga pesada · México</p>
+        </div>
+      </div>
+    </header>
+
+    <!-- búsqueda origen/destino -->
+    <section class="card search-card">
+      <div class="od-row">
+        <div class="od-dots"><span class="dot o"></span><span class="line"></span><span class="dot d"></span></div>
+        <div class="od-inputs">
+          <div class="field-wrap">
+            <input id="in-from" type="text" placeholder="Origen (domicilio, colonia o lugar)" autocomplete="off">
+            <div class="suggest" id="sug-from"></div>
+          </div>
+          <div class="field-wrap">
+            <input id="in-to" type="text" placeholder="Destino (domicilio, colonia o lugar)" autocomplete="off">
+            <div class="suggest" id="sug-to"></div>
+          </div>
+        </div>
+        <button id="btn-swap" class="icon-btn" title="Intercambiar">⇅</button>
+      </div>
+      <div class="row gap">
+        <button id="btn-pick-from" class="chip-btn">📍 Fijar origen en el mapa</button>
+        <button id="btn-pick-to" class="chip-btn">🏁 Fijar destino en el mapa</button>
+        <button id="btn-add-via" class="chip-btn">➕ Agregar parada</button>
+      </div>
+      <div id="via-list"></div>
+    </section>
+
+    <!-- perfil del vehículo -->
+    <section class="card">
+      <h2 class="card-title">Tu unidad</h2>
+      <div class="veh-grid" id="veh-grid">
+        <button class="veh-btn" data-v="camioneta">Camioneta<br><small>&lt;3.8 t · 2 ejes</small></button>
+        <button class="veh-btn" data-v="ligero">Camión ligero<br><small>C2 · 2 ejes</small></button>
+        <button class="veh-btn" data-v="mediano">Camión mediano<br><small>C3 · 2–3 ejes</small></button>
+        <button class="veh-btn" data-v="torton">Torton<br><small>C2/C3 · 2–3 ejes</small></button>
+        <button class="veh-btn selected" data-v="sencillo">Tráiler sencillo<br><small>3–4 ejes</small></button>
+        <button class="veh-btn" data-v="semirremolque">Semirremolque<br><small>5 ejes</small></button>
+        <button class="veh-btn" data-v="doble">Doble remolque<br><small>6–7 ejes</small></button>
+      </div>
+      <p class="veh-desc" id="veh-desc"></p>
+      <label class="check">
+        <input type="checkbox" id="chk-exempt">
+        <span>Carga exenta <small>(alimentos, combustibles, medicinas, paquetería…)</small></span>
+      </label>
+      <label class="check">
+        <input type="checkbox" id="chk-avoid">
+        <span>Evitar ciudades <small>(preferir libramientos y anillos viales)</small></span>
+      </label>
+    </section>
+
+    <!-- horario -->
+    <section class="card">
+      <h2 class="card-title">Hora y día de salida</h2>
+      <div class="row gap">
+        <select id="sel-day" title="Día">
+          <option value="1">Lunes</option><option value="2">Martes</option>
+          <option value="3">Miércoles</option><option value="4">Jueves</option>
+          <option value="5">Viernes</option><option value="6">Sábado</option>
+          <option value="0">Domingo</option>
+        </select>
+        <input id="in-time" type="time" value="10:30" step="300">
+        <button id="btn-now" class="chip-btn">🕐 Ahora</button>
+      </div>
+      <input id="rng-time" class="slider" type="range" min="0" max="1435" step="5" value="630">
+      <div class="time-hint" id="time-hint">Fuera de veda · puedes transitar</div>
+    </section>
+
+    <!-- combustible y costos -->
+    <section class="card">
+      <h2 class="card-title">Combustible y costos</h2>
+      <div class="row gap">
+        <label class="mini-field">Precio $/L
+          <input id="in-fuel-price" type="number" min="1" max="100" step="0.10" value="24.90">
+        </label>
+        <label class="mini-field">Rendimiento km/L
+          <input id="in-fuel-kmpl" type="number" min="0.5" max="15" step="0.1" value="3.2">
+        </label>
+      </div>
+      <p class="veh-desc muted-line">El costo de combustible por ruta se estima con estos valores y es editable (estimación no garantizada).</p>
+    </section>
+
+    <!-- recientes / favoritos -->
+    <section class="card" id="recents-card">
+      <h2 class="card-title">Rutas recientes</h2>
+      <div id="recents"></div>
+    </section>
+
+    <div class="actions">
+      <button id="btn-route" class="btn-primary">🚚 Trazar ruta</button>
+      <button id="btn-clear" class="btn-ghost">Limpiar</button>
+    </div>
+
+    <!-- resultados -->
+    <section id="results" class="results hidden">
+      <div class="summary" id="summary"></div>
+      <div id="trip-actions" class="trip-actions"></div>
+      <div id="validation" class="validation"></div>
+      <div id="route-warnings"></div>
+      <h2 class="card-title instr-title">Indicaciones</h2>
+      <ol id="instructions" class="instructions"></ol>
+    </section>
+
+    <footer class="foot">
+      <p><strong>Cobertura:</strong> toda la República Mexicana — autopistas, carreteras
+      federales y vialidades urbanas de las principales zonas metropolitanas. Los
+      <strong>libramientos y anillos viales</strong> se marcan en morado y son preferidos al activar
+      "Evitar ciudades".</p>
+      <p><strong>Reglamento verificado:</strong> ZMG (Ley de Movilidad de Jalisco · Plan AMG 2020 ·
+      operativos Semov · bandos municipales) · <strong>CDMX</strong> Perímetro "A" del Centro Histórico
+      (Aviso Semovi, Gaceta 20-sep-2019 / 15-dic-2021) · <strong>Monterrey</strong> (Reglamento
+      Homologado ZMM · Acuerdo Estatal 22-mar-2025) · <strong>Puebla</strong> (Dictamen RES. 2020/117).
+      El reglamento de cada ciudad se va integrando al motor de reglas con su fuente oficial.</p>
+      <p class="muted">Las sanciones por circular en horario prohibido en el AMG van de
+      <strong>20 a 30 UMA</strong> ($2,074 – $3,112 aprox.). Los vehículos exentos y los permisos
+      especiales se tramitan ante la autoridad competente. <strong>La ruta calculada no sustituye
+      la autorización oficial ni garantiza ausencia de multas o accidentes:</strong> verifica siempre
+      la señalización vigente en sitio. Los tramos sin dato verificado se identifican como tales.</p>
+      <p class="muted">Cartografía © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Red vial y ruteo: datos OSM.</p>
+    </footer>
+  </aside>
+
+  <!-- ===================== MAPA ===================== -->
+  <main id="map-wrap">
+    <div id="map"></div>
+
+    <div class="map-top">
+      <button id="btn-layers" class="map-btn active" title="Mostrar/ocultar capa de restricciones">🗺️ Restricciones</button>
+      <button id="btn-geo" class="map-btn" title="Mi ubicación">🎯 Mi ubicación</button>
+      <button id="btn-dark" class="map-btn" title="Modo nocturno">🌙 Nocturno</button>
+    </div>
+
+    <div class="legend" id="legend">
+      <div class="legend-title">Leyenda</div>
+      <div><span class="sw" style="background:#22c55e"></span> Permitido para tu unidad</div>
+      <div><span class="sw" style="background:#16a34a"></span> Corredor permitido en veda</div>
+      <div><span class="sw" style="background:#7c3aed"></span> Libramiento / anillo vial</div>
+      <div><span class="sw" style="background:#f59e0b"></span> Restringido por horario / permiso</div>
+      <div><span class="sw" style="background:#dc2626"></span> Prohibido para tu unidad</div>
+      <div><span class="sw" style="background:#2563eb"></span> Tu ruta</div>
+    </div>
+
+    <div class="sim-bar" id="sim-bar">
+      <span class="sim-label">⏱ Simulación:</span>
+      <strong id="sim-time">10:30</strong>
+      <span id="sim-state" class="sim-state ok">Fuera de veda</span>
+    </div>
+
+    <div id="loading" class="loading">
+      <div class="truck-anim">🚛</div>
+      <div>Cargando red vial nacional…</div>
+    </div>
+  </main>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="js/data.js"></script>
+<script src="js/router.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
